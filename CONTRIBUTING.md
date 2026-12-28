@@ -29,3 +29,8 @@ checkout.
   pinned 0.63.0 (published 2026-12-28) can be locked. The exemption covers any later `graphistry` release you pin until
   it is removed.
 - Pin every GitHub Action to a full commit hash, with the version in a comment.
+
+## Code scanning
+
+GitHub runs CodeQL for Python and GitHub Actions through the repository default setup.
+A second CodeQL workflow would conflict with those uploads.
