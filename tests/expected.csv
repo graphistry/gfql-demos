@@ -1,0 +1,13 @@
+release,through_input_row,watermark_utc,actor,talks,previous_reach,reach,change,outgoing_sorted,qualifying_trends
+r1,10,2026-12-28T12:10:00Z,A,1,2,0,-2,B,lake
+r1,10,2026-12-28T12:10:00Z,B,1,0,3,3,C,lake
+r1,10,2026-12-28T12:10:00Z,C,0,0,1,1,B,lake
+r1,10,2026-12-28T12:10:00Z,D,2,0,0,0,B|B,lake
+r2,12,2026-12-28T12:10:00Z,A,1,2,0,-2,B,lake
+r2,12,2026-12-28T12:10:00Z,B,1,0,2,2,C,lake
+r2,12,2026-12-28T12:10:00Z,C,0,0,1,1,,lake
+r2,12,2026-12-28T12:10:00Z,D,2,0,0,0,B|B,lake
+r3,12,2026-12-28T12:10:30Z,A,0,1,1,0,,sky
+r3,12,2026-12-28T12:10:30Z,B,1,1,1,0,C,sky
+r3,12,2026-12-28T12:10:30Z,C,1,0,1,1,A,sky
+r3,12,2026-12-28T12:10:30Z,D,2,0,0,0,B|B,sky

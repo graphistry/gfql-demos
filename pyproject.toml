@@ -1,0 +1,53 @@
+[project]
+name = "gfql-demos"
+version = "0.1.0"
+description = "Small runnable demos of GFQL graph queries, starting with a replayed synthetic social stream."
+readme = "README.md"
+license = "BSD-3-Clause"
+requires-python = ">=3.12"
+dependencies = [
+    "graphistry==0.63.0",
+    "polars>=2.1,<2.3",
+    "deltalake==1.7.0",
+    "pyarrow",  # Polars needs it to write and read Delta tables.
+]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[dependency-groups]
+dev = ["pytest==9.2.0", "ruff==0.17.8", "mypy==2.5.0"]
+workflow-lint = ["zizmor==1.33.1"]
+
+[build-system]
+requires = ["setuptools==84.2.1"]
+build-backend = "setuptools.build_meta"
+
+[tool.uv]
+# Skip releases younger than this when locking; PyGraphistry is exempt so the pinned release can be used.
+exclude-newer = "6 days"
+exclude-newer-package = { graphistry = false }
+
+[tool.setuptools]
+packages = ["streaming_graph"]
+
+[tool.setuptools.package-data]
+streaming_graph = ["data/events.csv"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+
+[tool.mypy]
+strict = true
+
+[[tool.mypy.overrides]]
+module = ["graphistry", "graphistry.*", "deltalake", "deltalake.*"]
+follow_imports = "skip"
+ignore_missing_imports = true

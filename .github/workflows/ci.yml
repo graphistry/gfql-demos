@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_PYTHON: "3.12"
+  UV_PYTHON_DOWNLOADS: never
+
+jobs:
+  test:
+    name: Python 3.12 (CPU)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install uv
+        run: |
+          python -m pip install --require-hashes --only-binary=:all: -r .github/uv-requirements.txt
+      - name: Install locked dependencies
+        run: uv sync --locked
+      - name: Lint
+        run: uv run --no-sync ruff check .
+      - name: Types
+        run: uv run --no-sync mypy streaming_graph
+      - name: Tests
+        run: uv run --no-sync pytest -q
+      - name: Build the wheel
+        run: uv build --wheel --out-dir "$RUNNER_TEMP/dist"
+      - name: Install the wheel over the locked dependencies
+        run: |
+          uv export --locked --no-dev --no-emit-project --output-file "$RUNNER_TEMP/runtime.txt"
+          python -m venv "$RUNNER_TEMP/wheel-env"
+          "$RUNNER_TEMP/wheel-env/bin/python" -m pip install --require-hashes -r "$RUNNER_TEMP/runtime.txt"
+          "$RUNNER_TEMP/wheel-env/bin/python" -m pip install --no-deps "$RUNNER_TEMP"/dist/*.whl
+          "$RUNNER_TEMP/wheel-env/bin/python" -m pip check
+      - name: Replay from outside the checkout
+        run: |
+          cd "$RUNNER_TEMP"
+          wheel-env/bin/python -m streaming_graph replay --state "$RUNNER_TEMP/state"
+          wheel-env/bin/python -m streaming_graph show --state "$RUNNER_TEMP/state" --release r1 --actor D

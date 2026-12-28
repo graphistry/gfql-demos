@@ -1,0 +1,13 @@
+cursor,operation,record_key,event_time_utc,actor,kind,target_actor,tag
+1,create,01,2026-12-28T12:00:00Z,B,reply,A,sky
+2,create,02,2026-12-28T12:02:00Z,C,repost,A,
+3,create,03,2026-12-28T12:04:00Z,A,post,,lake
+4,create,04,2026-12-28T12:05:00Z,A,reply,B,lake
+5,create,05,2026-12-28T12:06:00Z,C,repost,B,
+6,create,06,2026-12-28T12:07:00Z,D,reply,B,lake
+7,create,07,2026-12-28T12:08:00Z,D,reply,B,lake
+8,create,08,2026-12-28T12:09:00Z,B,reply,C,sky
+8,create,08,2026-12-28T12:09:00Z,B,reply,C,sky
+9,create,09,2026-12-28T12:10:00Z,C,reply,A,sky
+10,delete,05,2026-12-28T12:10:00Z,C,repost,,
+5,create,05,2026-12-28T12:06:00Z,C,repost,B,
