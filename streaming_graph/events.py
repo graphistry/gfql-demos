@@ -1,6 +1,7 @@
 """Read the replay file and fold its operations into the records that are live at one input cut."""
 import csv
 import hashlib
+import io
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
@@ -43,12 +44,24 @@ def _parse(row: dict[str, str], line: int) -> Operation:
     return Operation(cursor, operation, key, time, row["actor"], row["kind"], target, tag)
 
 
+def _read_operations(source: Iterable[str]) -> list[Operation]:
+    reader = csv.DictReader(source)
+    if reader.fieldnames != COLUMNS:
+        raise ValueError(f"expected the columns {', '.join(COLUMNS)}")
+    return [_parse(row, line) for line, row in enumerate(reader, start=2)]
+
+
 def read_operations(path: Path) -> list[Operation]:
     with path.open(newline="") as source:
-        reader = csv.DictReader(source)
-        if reader.fieldnames != COLUMNS:
-            raise ValueError(f"expected the columns {', '.join(COLUMNS)}")
-        return [_parse(row, line) for line, row in enumerate(reader, start=2)]
+        return _read_operations(source)
+
+
+def read_input(path: Path) -> tuple[list[Operation], str]:
+    """Parse and digest one immutable raw-byte snapshot of the replay input."""
+    raw = path.read_bytes()
+    with io.StringIO(raw.decode("utf-8"), newline="") as source:
+        operations = _read_operations(source)
+    return operations, hashlib.sha256(raw).hexdigest()
 
 
 def input_sha256(path: Path) -> str:

@@ -1,5 +1,6 @@
 """Keep each release as one version of a node table and an edge table, recorded as a pair."""
 import json
+import stat
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -21,13 +22,14 @@ EDGE_SCHEMA = pl.Schema(
 )
 MANIFEST = "releases.json"
 MANIFEST_FORMAT = 1
+_PENDING_MANIFEST = f"{MANIFEST}.tmp"
 
 _PUBLISHED_FIELDS = frozenset(
     {"name", "through_row", "watermark", "cursor", "edges_version", "nodes_version", "trends"}
 )
 _MANIFEST_FIELDS = frozenset({"format", "input_sha256", "releases"})
 _DIGEST_CHARS = frozenset("0123456789abcdef")
-_STATE_ENTRIES = frozenset({MANIFEST, "nodes", "edges"})
+_STATE_ENTRIES = frozenset({MANIFEST, _PENDING_MANIFEST, "nodes", "edges"})
 
 
 @dataclass(frozen=True)
@@ -74,6 +76,13 @@ def edge_frame(release: Release, ids: dict[str, int]) -> pl.DataFrame:
 
 def _is_digest(value: str) -> bool:
     return len(value) == 64 and all(char in _DIGEST_CHARS for char in value)
+
+
+def _is_regular_file(path: Path) -> bool:
+    try:
+        return stat.S_ISREG(path.lstat().st_mode)
+    except FileNotFoundError:
+        return False
 
 
 def _int_field(record: dict[object, object], key: str) -> int:
@@ -163,7 +172,7 @@ def published(state: Path) -> dict[str, Published]:
 
 
 def _write_manifest(state: Path, manifest: Manifest) -> None:
-    pending = state / f"{MANIFEST}.tmp"
+    pending = state / _PENDING_MANIFEST
     payload = {
         "format": manifest.format_version,
         "input_sha256": manifest.input_sha256,
@@ -228,13 +237,11 @@ def _validate_state_entries(state: Path) -> None:
     for path in state.iterdir():
         if path.name not in _STATE_ENTRIES:
             raise ValueError(f"unknown entry {path.name!r} in replay state {state}")
-    for name in ("nodes", "edges"):
-        table = state / name
-        if table.exists() and not table.is_dir():
-            raise ValueError(f"{table} is not a Delta table directory")
-    manifest = state / MANIFEST
-    if manifest.exists() and not manifest.is_file():
-        raise ValueError(f"{manifest} is not a file")
+        if path.name in (MANIFEST, _PENDING_MANIFEST):
+            if not _is_regular_file(path):
+                raise ValueError(f"{path} is not a regular file")
+        elif not path.is_dir():
+            raise ValueError(f"{path} is not a Delta table directory")
 
 
 def validate_resume_state(
@@ -246,7 +253,7 @@ def validate_resume_state(
     if not _is_digest(input_sha256):
         raise ValueError("input digest must be a lowercase SHA-256 hex value")
     _validate_state_entries(state)
-    if not (state / MANIFEST).is_file():
+    if not _is_regular_file(state / MANIFEST):
         raise ValueError(f"{state} has no replay manifest")
     manifest = read_manifest(state)
     if manifest.format_version != MANIFEST_FORMAT:

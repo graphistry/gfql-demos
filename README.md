@@ -20,18 +20,19 @@ python -m streaming_graph show --state ./state --release r1 --actor D
 pytest -q
 ```
 
-The input file is part of the package, so the two commands also work from an installed wheel. The tests need a
-checkout.
+The input file is part of the package, so the replay and show commands also work from an installed wheel. The tests
+need a checkout.
 
 `replay` needs an empty state directory. `show` reads the table versions recorded for that release, so an older
 release gives the same answer after newer ones are published.
 
 `replay --resume` is opt-in for an interrupted local publication into an existing state. Before writing anything it
-checks the recorded input digest, the committed fixed-cut prefix, each recorded cut and cursor, and the exact Delta
-node/edge versions for every committed release. It ignores uncommitted Delta table history, publishes only missing
-`r1`-`r3` cuts, and is a no-op when all three are committed. A changed input, malformed or mismatched manifest, unknown
-file in the state directory, missing pinned version, or mismatched node/edge pair is rejected without changing the
-state.
+checks the recorded input digest, computed from the exact input bytes it parses, the committed fixed-cut prefix, each
+recorded cut and cursor, and the exact Delta node/edge versions for every committed release. It ignores uncommitted
+Delta table history and a leftover `releases.json.tmp` from an interrupted manifest replace; pending manifest content
+is never trusted. It publishes only missing `r1`-`r3` cuts and is a no-op when all three are committed. A changed
+input, malformed or mismatched manifest, unrelated file, non-file entry at `releases.json.tmp`, missing pinned version,
+or mismatched node/edge pair is rejected without changing the state.
 
 Resume assumes one local writer. It does not lock the state directory, detect a second writer, repair corrupt tables,
 clean up orphan history, checkpoint a live feed, or claim a fast restart: validation reads the committed Delta pairs

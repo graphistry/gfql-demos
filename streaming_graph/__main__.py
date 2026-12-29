@@ -6,7 +6,7 @@ from pathlib import Path
 
 import polars as pl
 
-from .events import input_sha256, read_operations
+from .events import read_input
 from .query import INCOMING, OUTGOING, graph, neighbors
 from .releases import CUTS, build_release
 from .store import actor_ids, initialize_state, load, publish, validate_resume_state
@@ -35,8 +35,7 @@ def _show(state: Path, name: str, actor: str | None) -> None:
 
 def replay(events: Path, state: Path, *, resume: bool = False) -> None:
     if resume:
-        operations = read_operations(events)
-        digest = input_sha256(events)
+        operations, digest = read_input(events)
         committed = validate_resume_state(state, operations, digest)
         missing = CUTS[len(committed) :]
         if not missing:
@@ -49,8 +48,7 @@ def replay(events: Path, state: Path, *, resume: bool = False) -> None:
     # Anything already there, such as tables left without a manifest, would be overwritten.
     if state.exists() and (not state.is_dir() or any(state.iterdir())):
         raise ValueError(f"{state} is not an empty directory; choose an empty one")
-    operations = read_operations(events)
-    digest = input_sha256(events)
+    operations, digest = read_input(events)
     initialize_state(state, digest)
     ids = actor_ids(operations)
     for cut in CUTS:
