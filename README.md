@@ -15,6 +15,7 @@ Uses PyGraphistry 0.63.0 from PyPI. Tested with Python 3.12.
 python -m venv .venv && . .venv/bin/activate
 pip install -e '.[test]'          # needs network access, once
 python -m streaming_graph replay --state ./state
+python -m streaming_graph replay --state ./state --resume
 python -m streaming_graph show --state ./state --release r1 --actor D
 pytest -q
 ```
@@ -24,6 +25,17 @@ checkout.
 
 `replay` needs an empty state directory. `show` reads the table versions recorded for that release, so an older
 release gives the same answer after newer ones are published.
+
+`replay --resume` is opt-in for an interrupted local publication into an existing state. Before writing anything it
+checks the recorded input digest, the committed fixed-cut prefix, each recorded cut and cursor, and the exact Delta
+node/edge versions for every committed release. It ignores uncommitted Delta table history, publishes only missing
+`r1`-`r3` cuts, and is a no-op when all three are committed. A changed input, malformed or mismatched manifest, unknown
+file in the state directory, missing pinned version, or mismatched node/edge pair is rejected without changing the
+state.
+
+Resume assumes one local writer. It does not lock the state directory, detect a second writer, repair corrupt tables,
+clean up orphan history, checkpoint a live feed, or claim a fast restart: validation reads the committed Delta pairs
+and recomputation still runs for missing cuts.
 
 ### What each release shows
 
@@ -44,8 +56,8 @@ At a watermark T it compares the windows [T-5m, T) and [T-10m, T-5m):
 
 ### Not included
 
-A web page, a live feed, catch-up after a restart from saved input positions, larger generated datasets, warnings for
-partly observed windows, and a served HTTP interface.
+A web page, a live feed, catch-up from saved feed positions, fast restart or crash recovery for large state, larger
+generated datasets, warnings for partly observed windows, and a served HTTP interface.
 
 ## Development
 

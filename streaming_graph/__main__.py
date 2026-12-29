@@ -6,10 +6,10 @@ from pathlib import Path
 
 import polars as pl
 
-from .events import read_operations
+from .events import input_sha256, read_operations
 from .query import INCOMING, OUTGOING, graph, neighbors
 from .releases import CUTS, build_release
-from .store import actor_ids, load, publish
+from .store import actor_ids, initialize_state, load, publish, validate_resume_state
 
 EVENTS = Path(__file__).resolve().parent / "data" / "events.csv"
 
@@ -33,12 +33,25 @@ def _show(state: Path, name: str, actor: str | None) -> None:
         print(f"{actor} {label}: {', '.join(f'{other} ({kind})' for other, kind in found) or 'nobody'}")
 
 
-def replay(events: Path, state: Path) -> None:
+def replay(events: Path, state: Path, *, resume: bool = False) -> None:
+    if resume:
+        operations = read_operations(events)
+        digest = input_sha256(events)
+        committed = validate_resume_state(state, operations, digest)
+        missing = CUTS[len(committed) :]
+        if not missing:
+            return
+        ids = actor_ids(operations)
+        for cut in missing:
+            publish(state, build_release(operations, cut), ids)
+            _show(state, cut.name, None)
+        return
     # Anything already there, such as tables left without a manifest, would be overwritten.
     if state.exists() and (not state.is_dir() or any(state.iterdir())):
         raise ValueError(f"{state} is not an empty directory; choose an empty one")
     operations = read_operations(events)
-    state.mkdir(parents=True, exist_ok=True)
+    digest = input_sha256(events)
+    initialize_state(state, digest)
     ids = actor_ids(operations)
     for cut in CUTS:
         publish(state, build_release(operations, cut), ids)
@@ -49,8 +62,13 @@ def main(arguments: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="streaming_graph", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     run = commands.add_parser("replay", help="publish r1, r2 and r3 and show each one")
-    run.add_argument("--state", type=Path, required=True, help="empty directory for the Delta tables")
+    run.add_argument("--state", type=Path, required=True, help="state directory for the Delta tables")
     run.add_argument("--events", type=Path, default=EVENTS)
+    run.add_argument(
+        "--resume",
+        action="store_true",
+        help="validate an existing interrupted state and publish only missing releases",
+    )
     show = commands.add_parser("show", help="query one published release at its recorded versions")
     show.add_argument("--state", type=Path, required=True)
     show.add_argument("--release", required=True)
@@ -58,7 +76,7 @@ def main(arguments: Sequence[str] | None = None) -> int:
     options = parser.parse_args(arguments)
     try:
         if options.command == "replay":
-            replay(options.events, options.state)
+            replay(options.events, options.state, resume=options.resume)
         else:
             _show(options.state, options.release, options.actor)
     except (ValueError, OSError) as error:

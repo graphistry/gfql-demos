@@ -1,5 +1,6 @@
 """Read the replay file and fold its operations into the records that are live at one input cut."""
 import csv
+import hashlib
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
@@ -48,6 +49,11 @@ def read_operations(path: Path) -> list[Operation]:
         if reader.fieldnames != COLUMNS:
             raise ValueError(f"expected the columns {', '.join(COLUMNS)}")
         return [_parse(row, line) for line, row in enumerate(reader, start=2)]
+
+
+def input_sha256(path: Path) -> str:
+    """Digest the exact bytes of the replay input."""
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def fold(operations: Iterable[Operation]) -> Ledger:
