@@ -32,5 +32,9 @@ checkout.
 
 ## Code scanning
 
-GitHub runs CodeQL for Python and GitHub Actions through the repository default setup.
-A second CodeQL workflow would conflict with those uploads.
+The `CodeQL` workflow analyzes Python and GitHub Actions on pull requests to `main` (including Dependabot), pushes to
+`main`, a weekly schedule, and manual dispatch. It uploads one result per language under `/language:python` and
+`/language:actions`; keep those categories distinct.
+
+The repository's default CodeQL setup must stay disabled while this workflow is enabled, because running both setup
+paths produces duplicate uploads.
